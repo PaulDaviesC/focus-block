@@ -42,4 +42,24 @@ Independent review of commit `c83b65c` on pull request #1. The reviewer and the 
 
 This note records the current feature request. It is not an independent review and does not approve the work.
 
-An earlier revision of this pull request used a different feedback style. The owner then asked for chime-only feedback. The current pull request plays built-in macOS chimes: Glass for start and resume, Tink for pause, and Basso for stop. Settings keep a single on/off toggle, on by default. The saved key remains `announceSessionChanges` so v1 settings and the earlier test build of this pull request still load, including feedback turned off. A new independent review is still required.
+An earlier revision of this pull request used a different feedback style. The owner then asked for chime-only feedback. The current pull request plays built-in macOS chimes: Glass for start and resume, Tink for pause, and Bottle for stop. Settings keep a single on/off toggle, on by default. The saved key remains `announceSessionChanges` so v1 settings and the earlier test build of this pull request still load, including feedback turned off. A new independent review is still required.
+
+## Pull request #2 — review of `6267616`
+
+Independent review of the chime-only revision. Suggested fixes were treated as non-binding. This record does not approve the work.
+
+### Important
+
+#### 1. Stop used Basso, the macOS alert for a disallowed action
+- **Finding:** Stop and timer expiry played Basso. A successful session ending then sounded like an error.
+- **Resolution:** Stop now plays Bottle. Bottle is a short hollow cue, distinct from Glass and Tink, and is not the system error alert. Ping was considered and not used, because it is another bright ringing tone close to Glass.
+
+### Minor
+
+#### 2. Chime tests did not cover `SystemChimePlayer`
+- **Finding:** Integration tests used only `RecordingChimePlayer`. `NSSound(named:)` returns a shared instance, so loading and replaying the same sound needed coverage.
+- **Resolution:** Added a silent test that loads Glass, Tink, and Bottle, sets volume to 0, and replays Glass through `SystemChimePlayer` after stop.
+
+#### 3. Saved key name
+- **Finding:** `announceSessionChanges` is a leftover name.
+- **Resolution:** Left unchanged for compatibility with v1 and the earlier test build of this pull request.

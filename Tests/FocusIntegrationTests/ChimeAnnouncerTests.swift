@@ -5,7 +5,7 @@ import XCTest
 
 final class ChimeAnnouncerTests: XCTestCase {
     func testBuiltInSoundsExistForEachCue() {
-        for name in ["Glass", "Tink", "Basso"] {
+        for name in ["Glass", "Tink", "Bottle"] {
             XCTAssertNotNil(NSSound(named: NSSound.Name(name)), "Missing built-in sound \(name)")
         }
     }
@@ -19,7 +19,7 @@ final class ChimeAnnouncerTests: XCTestCase {
         announcer.announce(.resumed)
         announcer.announce(.stopped)
 
-        XCTAssertEqual(player.played, ["Glass", "Tink", "Glass", "Basso"])
+        XCTAssertEqual(player.played, ["Glass", "Tink", "Glass", "Bottle"])
     }
 
     func testRapidAnnouncementsStopThePreviousCue() {
@@ -30,9 +30,9 @@ final class ChimeAnnouncerTests: XCTestCase {
         announcer.announce(.paused)
         announcer.announce(.stopped)
 
-        XCTAssertEqual(player.played, ["Glass", "Tink", "Basso"])
+        XCTAssertEqual(player.played, ["Glass", "Tink", "Bottle"])
         XCTAssertEqual(player.stopCount, 3)
-        XCTAssertEqual(player.current, "Basso")
+        XCTAssertEqual(player.current, "Bottle")
     }
 
     func testStopEndsTheCurrentCue() {
@@ -71,11 +71,42 @@ final class ChimeAnnouncerTests: XCTestCase {
         XCTAssertEqual(controller.snapshot.phase, .idle)
         XCTAssertFalse(apps.isEnforcing)
     }
+
+    func testSystemChimePlayerLoadsAndReplaysSharedSoundSilently() {
+        let names = ["Glass", "Tink", "Bottle"]
+        var originalVolumes: [String: Float] = [:]
+        for name in names {
+            let sound = NSSound(named: NSSound.Name(name))
+            XCTAssertNotNil(sound, "Missing built-in sound \(name)")
+            originalVolumes[name] = sound?.volume ?? 1
+            sound?.volume = 0
+        }
+        defer {
+            for name in names {
+                let sound = NSSound(named: NSSound.Name(name))
+                sound?.stop()
+                sound?.volume = originalVolumes[name] ?? 1
+            }
+        }
+
+        let player = SystemChimePlayer()
+        player.play(named: "Glass")
+        let first = NSSound(named: NSSound.Name("Glass"))
+        XCTAssertNotNil(first)
+        player.stop()
+        XCTAssertFalse(first?.isPlaying ?? true)
+
+        player.play(named: "Glass")
+        let second = NSSound(named: NSSound.Name("Glass"))
+        XCTAssertTrue(first === second, "NSSound(named:) returns a shared instance")
+        player.stop()
+        XCTAssertFalse(second?.isPlaying ?? true)
+    }
 }
 
 /// Records chime requests without playing audio.
 private final class RecordingChimePlayer: ChimePlaying {
-    var availableSounds: Set<String> = ["Glass", "Tink", "Basso"]
+    var availableSounds: Set<String> = ["Glass", "Tink", "Bottle"]
     private(set) var played: [String] = []
     private(set) var stopCount = 0
     private(set) var current: String?

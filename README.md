@@ -42,7 +42,7 @@ While a session is running:
 
 **Pause** freezes the countdown and lifts blocking. **Resume** continues both. **Terminate** ends the session immediately. When the countdown reaches zero, the session ends and a notification is shown if notifications are allowed.
 
-By default, Focus Block also plays a short built-in chime: **Glass** when a session starts or resumes, **Tink** when it pauses, and **Basso** when it stops. Stop covers both Terminate and timer expiry. Resume reuses the start cue because both mean the session is running again. The same cues are used for the shortcut and the menu. A rapid second change stops the previous cue so sounds do not pile up. Restoring a saved session after relaunch is silent. Turn chimes off in **Settings → General**. Existing saved settings are kept when you upgrade, including a choice to leave feedback off.
+By default, Focus Block also plays a short built-in chime: **Glass** when a session starts or resumes, **Tink** when it pauses, and **Bottle** when it stops. Stop covers both Terminate and timer expiry. Resume reuses the start cue because both mean the session is running again. The same cues are used for the shortcut and the menu. A rapid second change stops the previous cue so sounds do not pile up. Restoring a saved session after relaunch is silent. Turn chimes off in **Settings → General**. Existing saved settings are kept when you upgrade, including a choice to leave feedback off.
 
 The session is saved. If you quit and relaunch Focus Block while time remains, the session continues. Quitting Focus Block stops enforcement until it is running again.
 

@@ -71,8 +71,8 @@ These are Focusmo features or common extras that were not requested:
 - **Start:** press ⌃⌥⌘F or choose **Start Focus (25 min)** in the menu bar. The menu bar shows the remaining time, for example `24:13`. Blocked apps that are open are asked to quit. Blocked sites in open browser tabs are redirected. If chimes are on, Focus Block plays the Glass cue.
 - **Pause:** press ⌃⌥⌘F again. The countdown freezes and blocking stops. The menu bar shows a paused marker, for example `⏸ 12:40`. If chimes are on, Focus Block plays the Tink cue.
 - **Resume:** press ⌃⌥⌘F again. The countdown and blocking continue. If chimes are on, Focus Block plays the Glass cue again.
-- **Terminate:** press ⌃⌥⌘T or choose **Terminate**. The session ends immediately and blocking stops. If chimes are on, Focus Block plays the Basso cue.
-- **Expiry:** when the countdown reaches zero, the session ends, blocking stops, and a notification says the session is finished (if notifications are allowed). If chimes are on, Focus Block plays the Basso cue.
+- **Terminate:** press ⌃⌥⌘T or choose **Terminate**. The session ends immediately and blocking stops. If chimes are on, Focus Block plays the Bottle cue.
+- **Expiry:** when the countdown reaches zero, the session ends, blocking stops, and a notification says the session is finished (if notifications are allowed). If chimes are on, Focus Block plays the Bottle cue.
 
 ### Menu bar menu
 
@@ -180,8 +180,8 @@ focus-block/
 | idle | Start (shortcut or menu) | running | Deadline = now + duration. Enforce blocking. Play Glass. |
 | running | Pause (shortcut or menu) | paused | Store remaining time. Lift blocking. Play Tink. |
 | paused | Resume (shortcut or menu) | running | Deadline = now + stored remaining. Enforce blocking again. Play Glass. |
-| running or paused | Terminate (shortcut or menu) | idle | Clear session. Lift blocking. Play Basso. |
-| running | Countdown reaches zero | idle | Clear session. Lift blocking. Notify. Play Basso. |
+| running or paused | Terminate (shortcut or menu) | idle | Clear session. Lift blocking. Play Bottle. |
+| running | Countdown reaches zero | idle | Clear session. Lift blocking. Notify. Play Bottle. |
 | idle | Pause, Resume, or Terminate | idle | Ignored. No chime. |
 
 ```mermaid
@@ -219,7 +219,7 @@ Both are configurable in Settings.
 ### Chime feedback
 
 - Chimes are a separate feature from the timer and blocking. `SessionController` is still the only state changer, so the shortcut and the menu play the same cues.
-- Cues use built-in macOS sounds: **Glass** for start, **Tink** for pause, and **Basso** for stop. Resume reuses Glass because both start and resume mean the session is running. Terminate and timer expiry both use Basso.
+- Cues use built-in macOS sounds: **Glass** for start, **Tink** for pause, and **Bottle** for stop. Resume reuses Glass because both start and resume mean the session is running. Terminate and timer expiry both use Bottle. Bottle is a short hollow cue, distinct from Glass and Tink, and is not the Basso alert used for a disallowed action.
 - Playback uses `NSSound` with the system sounds in `/System/Library/Sounds`. No network, no extra permission, and no bundled audio files. If a sound cannot play, the session still changes state.
 - A new cue stops the current sound first, so rapid toggles do not stack a backlog.
 - Restore after relaunch, ticks that do not change phase, and no-op actions are silent.
@@ -478,12 +478,12 @@ Unit tests are required. Integration and UI tests are added where they give real
 - Settings model: duplicates, protected apps rejected.
 - Shortcut mapping: toggle behavior per state.
 - Quit policy: one quit request per process ID, hide after the grace period, hide immediately when the quit request is refused, new process gets a new request (with a fake process table and clock).
-- Chimes: Glass for start and resume, Tink for pause, Basso for stop, terminate, and expiry; no chime for no-op actions or restore; setting off suppresses chimes; turning the setting off stops the current cue; v1 settings JSON without `announceSessionChanges` keeps saved values and defaults chimes to on; earlier pull-request settings keep a saved off value.
+- Chimes: Glass for start and resume, Tink for pause, Bottle for stop, terminate, and expiry; no chime for no-op actions or restore; setting off suppresses chimes; turning the setting off stops the current cue; v1 settings JSON without `announceSessionChanges` keeps saved values and defaults chimes to on; earlier pull-request settings keep a saved off value.
 
 ### Integration tests (`FocusIntegrationTests`, `xcodebuild test`)
 
 - **Session controller with persistence:** run start, pause, resume, terminate, and expiry through `SessionController` with an isolated `UserDefaults` suite (unique name per test, removed afterwards), then create a new controller from the same suite to check restore after relaunch. Also check that blockers and the block page server are turned on only while running. Restore stays silent; later resume and terminate still request a chime. Legacy settings JSON loads without resetting saved values.
-- **Chime announcer:** a recording player checks Glass, Tink, and Basso without playing audio. Rapid cues stop the previous sound. A missing sound does not block session changes. The built-in sound names resolve with `NSSound`.
+- **Chime announcer:** a recording player checks Glass, Tink, and Bottle without playing audio. Rapid cues stop the previous sound. A missing sound does not block session changes. The built-in sound names resolve with `NSSound`. `SystemChimePlayer` loads the shared `NSSound` instance and can replay the same cue after stop, with volume set to 0 so the test stays silent.
 - **Real app quit:** build and launch a tiny disposable AppKit app (`TestSupport/QuitTestApp`) that has its own bundle ID. One variant quits on request; another ignores quit requests (like an app showing a save dialog). The test checks that the first variant exits after one quit request, and that the second stays running, receives only one quit request, and is hidden after the grace period (or immediately if it refuses the request). The test app is terminated by the test at the end. Protected apps are never touched.
 - **Block page server:** start the loopback server (system-assigned port), request `/blocked` with `URLSession`, check status 200 and the page content, check it is not reachable on a non-loopback address, and check it stops when the session pauses.
 - **Browser adapter against a fake:** the browser blocker is tested with a fake scripting layer that records commands, to check that non-running browsers are skipped, every script contains the `is running` guard, Safari and Chromium adapters use their own tab wording, windows with no tabs are skipped, blocked URLs produce a redirect to the block page, allowed URLs do not, and the block page itself is not redirected. Real browsers are covered by validation on macOS and the manual checklist, because CI runners have no granted Automation permission.
@@ -577,7 +577,7 @@ Before the pull request is finished, the builder validates website blocking on a
 | 14 | Build system | XcodeGen + `xcodebuild` builds the app, integration tests, and UI tests; `FocusCore` is a local Swift package tested with `swift test` |
 | 15 | Architectures | Universal (`arm64` and `x86_64`) for every build, including the pre-merge test DMG |
 | 16 | Timer clock | Monotonic `mach_continuous_time`; after relaunch, same boot detected with `kern.bootsessionuuid`, otherwise wall-clock fallback |
-| 17 | Chime feedback | Built-in `NSSound` cues: Glass for start and resume, Tink for pause, Basso for stop; on by default; Settings toggle; silent restore; stop the current cue on rapid changes |
+| 17 | Chime feedback | Built-in `NSSound` cues: Glass for start and resume, Tink for pause, Bottle for stop; on by default; Settings toggle; silent restore; stop the current cue on rapid changes |
 
 ## 17. Sources
 
@@ -612,4 +612,4 @@ These notes record details that real macOS behavior clarified while building v1.
 2. **AppleScript separator.** Returning tab fields with the AppleScript constant `tab` inside `tell application` produced the letters `tab` instead of a tab character. Scripts now use `ASCII character 9`.
 3. **Validation performed.** On macOS 26.6.2 with Safari and Chrome: Automation prompts appeared for Focus Block; after Allow, `example.com` redirected to the loopback block page in both browsers; pause left Safari on `example.com`; resume redirected again; a disposable test app was quit at session start; Settings opened in front; the menu started, paused, resumed, and terminated a session. The block page server bound to `127.0.0.1` only.
 4. **Hotkeys and remaining checks.** The independent reviewer verified that real global hotkeys work when Focus Block is launched as an app: `⌃⌥⌘F` starts, pauses, and resumes, and `⌃⌥⌘T` terminates, using both CGEvent and System Events. Edge and Brave were not installed during the build. Private windows were not checked. Gatekeeper Open Anyway, sleep/wake, and update-to-next-release checks remain on Paul's Mac.
-5. **Chime feedback.** Added after v1 as a separate feature. Session changes play Glass, Tink, or Basso. Resume reuses Glass. Restore is silent. Tests mute chimes. The owner asked for chime-only feedback.
+5. **Chime feedback.** Added after v1 as a separate feature. Session changes play Glass, Tink, or Bottle. Resume reuses Glass. Restore is silent. Tests mute chimes. The owner asked for chime-only feedback.

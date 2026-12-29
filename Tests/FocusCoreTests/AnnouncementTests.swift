@@ -5,7 +5,7 @@ final class AnnouncementTests: XCTestCase {
     func testChimeSoundsAreDistinctForStartPauseAndStop() {
         XCTAssertEqual(SessionAnnouncement.started.chimeSoundName, "Glass")
         XCTAssertEqual(SessionAnnouncement.paused.chimeSoundName, "Tink")
-        XCTAssertEqual(SessionAnnouncement.stopped.chimeSoundName, "Basso")
+        XCTAssertEqual(SessionAnnouncement.stopped.chimeSoundName, "Bottle")
         XCTAssertEqual(SessionAnnouncement.resumed.chimeSoundName, SessionAnnouncement.started.chimeSoundName)
         XCTAssertNotEqual(SessionAnnouncement.started.chimeSoundName, SessionAnnouncement.paused.chimeSoundName)
         XCTAssertNotEqual(SessionAnnouncement.started.chimeSoundName, SessionAnnouncement.stopped.chimeSoundName)

@@ -16,7 +16,7 @@ public enum SessionAnnouncement: String, Equatable, Sendable {
         case .paused:
             return "Tink"
         case .stopped:
-            return "Basso"
+            return "Bottle"
         }
     }
 
