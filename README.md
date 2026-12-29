@@ -31,7 +31,7 @@ Focus Block lives in the menu bar. There is no Dock icon.
 1. Open **Settings…** from the menu bar.
 2. On **Apps**, click **Add…** and choose applications to block.
 3. On **Websites**, add domains such as `facebook.com`. Subdomains are included.
-4. Optionally change the duration (1 to 240 minutes) and the shortcuts.
+4. Optionally change the duration (1 to 240 minutes), the shortcuts, and spoken announcements.
 5. Start a session from the menu bar or with the start shortcut.
 
 While a session is running:
@@ -41,6 +41,8 @@ While a session is running:
 - The active tab of each window in a running supported browser is checked about once a second. A blocked site is redirected to a local block page.
 
 **Pause** freezes the countdown and lifts blocking. **Resume** continues both. **Terminate** ends the session immediately. When the countdown reaches zero, the session ends and a notification is shown if notifications are allowed.
+
+By default, Focus Block also speaks a short offline announcement: “Focus mode started”, “Focus mode paused”, “Focus mode resumed”, and “Focus mode stopped”. Stop covers both Terminate and timer expiry. The same phrases are used for the shortcut and the menu. A rapid second change interrupts the previous phrase so announcements do not pile up. If speech is unavailable, a short chime plays instead, and the session still runs normally. Restoring a saved session after relaunch is silent. Turn announcements off in **Settings → General**. Existing saved settings are kept when you upgrade.
 
 The session is saved. If you quit and relaunch Focus Block while time remains, the session continues. Quitting Focus Block stops enforcement until it is running again.
 
@@ -75,6 +77,7 @@ Both shortcuts are global and can be changed in **Settings → Shortcuts**. Term
 | --- | --- | --- |
 | Automation, per browser | Website blocking | The first session that has websites listed, for each running supported browser. Click **Allow**. |
 | Notifications | Optional “session finished” notice | First launch or first expiry. The app works without it. |
+| Speech | Spoken focus-mode announcements | Uses built-in offline macOS speech. No extra permission. |
 | Accessibility | Not used | Never requested. |
 | Administrator password | Not used | Never requested. |
 

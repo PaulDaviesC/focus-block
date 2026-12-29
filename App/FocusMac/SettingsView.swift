@@ -86,6 +86,11 @@ struct GeneralSettingsTab: View {
                 set: { model.setNotifyWhenSessionEnds($0) }
             ))
             .accessibilityIdentifier("notify-toggle")
+            Toggle("Announce when focus mode starts, pauses, or stops", isOn: Binding(
+                get: { model.settings.announceSessionChanges },
+                set: { model.setAnnounceSessionChanges($0) }
+            ))
+            .accessibilityIdentifier("announce-toggle")
         }
         .onAppear {
             durationText = String(model.settings.durationMinutes)

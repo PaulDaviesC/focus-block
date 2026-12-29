@@ -12,6 +12,7 @@ public final class SessionController: @unchecked Sendable {
     private let appBlocker: AppBlocking
     private let websiteBlocker: WebsiteBlocking
     private let blockPageServer: BlockPageServing
+    private let announcer: SessionAnnouncing
     public weak var observer: SessionObserving?
     private var enforcementActive = false
 
@@ -21,7 +22,8 @@ public final class SessionController: @unchecked Sendable {
         settingsStore: SettingsStore,
         appBlocker: AppBlocking,
         websiteBlocker: WebsiteBlocking,
-        blockPageServer: BlockPageServing
+        blockPageServer: BlockPageServing,
+        announcer: SessionAnnouncing = NoOpAnnouncer()
     ) {
         self.clock = clock
         self.sessionStore = sessionStore
@@ -29,6 +31,7 @@ public final class SessionController: @unchecked Sendable {
         self.appBlocker = appBlocker
         self.websiteBlocker = websiteBlocker
         self.blockPageServer = blockPageServer
+        self.announcer = announcer
         self.settings = settingsStore.load()
         self.machine = SessionMachine(
             durationSeconds: settings.durationSeconds,
@@ -47,10 +50,12 @@ public final class SessionController: @unchecked Sendable {
 
     @discardableResult
     public func handle(_ event: SessionEvent) -> SessionSnapshot {
-        let wasRunning = machine.phase == .running
+        let previousPhase = machine.phase
+        let wasRunning = previousPhase == .running
         machine.handle(event, clock: clock, durationSeconds: settings.durationSeconds)
         let expired = wasRunning && machine.phase == .idle && event == .tick
         persistAndSync(expired: expired)
+        announceIfNeeded(from: previousPhase, to: machine.phase)
         return snapshot
     }
 
@@ -68,9 +73,18 @@ public final class SessionController: @unchecked Sendable {
     public func updateSettings(_ settings: AppSettings) {
         self.settings = settings
         settingsStore.save(settings)
+        if !settings.announceSessionChanges {
+            announcer.stop()
+        }
         if snapshot.isEnforcing {
             applyEnforcement()
         }
+    }
+
+    private func announceIfNeeded(from previous: SessionPhase, to next: SessionPhase) {
+        guard settings.announceSessionChanges else { return }
+        guard let announcement = SessionAnnouncement.forTransition(from: previous, to: next) else { return }
+        announcer.announce(announcement)
     }
 
     private func persistAndSync(expired: Bool) {

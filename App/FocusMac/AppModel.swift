@@ -50,13 +50,15 @@ final class AppModel: ObservableObject {
             blockPageServer = BlockPageServer()
         }
 
+        let announcer: SessionAnnouncing = options.isTesting ? NoOpAnnouncer() : SpeechAnnouncer()
         let controller = SessionController(
             clock: SystemClock(),
             sessionStore: sessionStore,
             settingsStore: settingsStore,
             appBlocker: appBlocker,
             websiteBlocker: websiteBlocker,
-            blockPageServer: blockPageServer
+            blockPageServer: blockPageServer,
+            announcer: announcer
         )
         self.controller = controller
         self.settings = controller.settings
@@ -112,6 +114,12 @@ final class AppModel: ObservableObject {
     func setNotifyWhenSessionEnds(_ value: Bool) {
         var next = settings
         next.notifyWhenSessionEnds = value
+        persist(next)
+    }
+
+    func setAnnounceSessionChanges(_ value: Bool) {
+        var next = settings
+        next.announceSessionChanges = value
         persist(next)
     }
 

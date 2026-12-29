@@ -89,6 +89,24 @@ final class FocusBlockUITests: XCTestCase {
         XCTAssertEqual(restored.value as? String, "40")
     }
 
+    func testAnnouncementsToggleDefaultsOnAndPersistsOff() {
+        var app = launchApp()
+        XCTAssertTrue(app.windows["Focus Block Settings"].waitForExistence(timeout: 5))
+        let toggle = announcementToggle(in: app)
+        XCTAssertTrue(toggle.waitForExistence(timeout: 3))
+        XCTAssertEqual(toggleValue(toggle), 1)
+
+        toggle.click()
+        XCTAssertEqual(toggleValue(toggle), 0)
+        app.terminate()
+
+        app = launchApp()
+        XCTAssertTrue(app.windows["Focus Block Settings"].waitForExistence(timeout: 5))
+        let restored = announcementToggle(in: app)
+        XCTAssertTrue(restored.waitForExistence(timeout: 3))
+        XCTAssertEqual(toggleValue(restored), 0)
+    }
+
     func testShortcutsTabShowsDefaults() {
         let app = launchApp()
         XCTAssertTrue(app.windows["Focus Block Settings"].waitForExistence(timeout: 5))
@@ -143,6 +161,24 @@ final class FocusBlockUITests: XCTestCase {
         )
         openMenu(app)
         XCTAssertTrue(app.menuItems["Start Focus (25 min)"].waitForExistence(timeout: 2))
+    }
+
+    private func announcementToggle(in app: XCUIApplication) -> XCUIElement {
+        let identified = app.descendants(matching: .any)["announce-toggle"]
+        if identified.exists {
+            return identified
+        }
+        return app.checkBoxes["Announce when focus mode starts, pauses, or stops"]
+    }
+
+    private func toggleValue(_ toggle: XCUIElement) -> Int {
+        if let number = toggle.value as? Int {
+            return number
+        }
+        if let string = toggle.value as? String, let number = Int(string) {
+            return number
+        }
+        return toggle.value as? Bool == true ? 1 : 0
     }
 
     private func openMenu(_ app: XCUIApplication) {

@@ -49,19 +49,22 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var blockedWebsites: [String]
     public var notifyWhenSessionEnds: Bool
     public var hasCompletedWelcome: Bool
+    public var announceSessionChanges: Bool
 
     public init(
         durationMinutes: Int = defaultDurationMinutes,
         blockedApps: [BlockedApp] = [],
         blockedWebsites: [String] = [],
         notifyWhenSessionEnds: Bool = true,
-        hasCompletedWelcome: Bool = false
+        hasCompletedWelcome: Bool = false,
+        announceSessionChanges: Bool = true
     ) {
         self.durationMinutes = durationMinutes
         self.blockedApps = blockedApps
         self.blockedWebsites = blockedWebsites
         self.notifyWhenSessionEnds = notifyWhenSessionEnds
         self.hasCompletedWelcome = hasCompletedWelcome
+        self.announceSessionChanges = announceSessionChanges
     }
 
     public var durationSeconds: TimeInterval {
@@ -103,6 +106,38 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     public mutating func removeWebsites(_ hosts: Set<String>) {
         blockedWebsites.removeAll { hosts.contains($0) }
+    }
+}
+
+extension AppSettings {
+    enum CodingKeys: String, CodingKey {
+        case durationMinutes
+        case blockedApps
+        case blockedWebsites
+        case notifyWhenSessionEnds
+        case hasCompletedWelcome
+        case announceSessionChanges
+    }
+
+    /// Missing keys keep v1 defaults so saved settings survive the upgrade.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        durationMinutes = try container.decodeIfPresent(Int.self, forKey: .durationMinutes) ?? Self.defaultDurationMinutes
+        blockedApps = try container.decodeIfPresent([BlockedApp].self, forKey: .blockedApps) ?? []
+        blockedWebsites = try container.decodeIfPresent([String].self, forKey: .blockedWebsites) ?? []
+        notifyWhenSessionEnds = try container.decodeIfPresent(Bool.self, forKey: .notifyWhenSessionEnds) ?? true
+        hasCompletedWelcome = try container.decodeIfPresent(Bool.self, forKey: .hasCompletedWelcome) ?? false
+        announceSessionChanges = try container.decodeIfPresent(Bool.self, forKey: .announceSessionChanges) ?? true
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(durationMinutes, forKey: .durationMinutes)
+        try container.encode(blockedApps, forKey: .blockedApps)
+        try container.encode(blockedWebsites, forKey: .blockedWebsites)
+        try container.encode(notifyWhenSessionEnds, forKey: .notifyWhenSessionEnds)
+        try container.encode(hasCompletedWelcome, forKey: .hasCompletedWelcome)
+        try container.encode(announceSessionChanges, forKey: .announceSessionChanges)
     }
 }
 
