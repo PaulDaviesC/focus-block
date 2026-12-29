@@ -168,21 +168,4 @@ final class SessionControllerTests: XCTestCase {
         controller.handle(.pause)
         XCTAssertEqual(announcer.announcements, [.started])
     }
-
-    func testUnavailableAnnouncerDoesNotBlockSessionChanges() {
-        let (controller, _, apps, _, server, _) = makeController(announcer: FailingAnnouncer())
-        controller.handle(.start)
-        XCTAssertEqual(controller.snapshot.phase, .running)
-        XCTAssertTrue(apps.isEnforcing)
-        XCTAssertTrue(server.isRunning)
-        controller.handle(.terminate)
-        XCTAssertEqual(controller.snapshot.phase, .idle)
-        XCTAssertFalse(apps.isEnforcing)
-    }
-}
-
-/// Simulates speech being unavailable. The session must still change state.
-private final class FailingAnnouncer: SessionAnnouncing {
-    func announce(_ announcement: SessionAnnouncement) {}
-    func stop() {}
 }

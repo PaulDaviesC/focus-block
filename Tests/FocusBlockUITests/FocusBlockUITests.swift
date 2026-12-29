@@ -168,7 +168,7 @@ final class FocusBlockUITests: XCTestCase {
         if identified.exists {
             return identified
         }
-        return app.checkBoxes["Announce when focus mode starts, pauses, or stops"]
+        return app.checkBoxes["Announce when focus mode starts, pauses, resumes, or stops"]
     }
 
     private func toggleValue(_ toggle: XCUIElement) -> Int {

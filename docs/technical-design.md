@@ -94,7 +94,7 @@ The menu bar uses `MenuBarExtra` with the `.menu` style, so clicking it opens th
 
 | Tab | Contents |
 | --- | --- |
-| General | Session duration in minutes (1 to 240, default 25). Launch at login (off by default). Show notification when a session ends. Announce when focus mode starts, pauses, or stops (on by default). |
+| General | Session duration in minutes (1 to 240, default 25). Launch at login (off by default). Show notification when a session ends. Announce when focus mode starts, pauses, resumes, or stops (on by default). |
 | Apps | List of blocked apps with icon and name. **Add…** opens the Applications folder picker (multiple selection). Remove selected. A note explains that blocked apps are asked to quit during a session. |
 | Websites | List of blocked domains. Text field to add a domain or URL (normalized to a host). Remove selected. Status of the Automation permission per installed supported browser, with a button to open System Settings. |
 | Shortcuts | Two recorders: **Start / Pause / Resume** and **Terminate**. Reset to defaults. |
@@ -221,9 +221,9 @@ Both are configurable in Settings.
 - Announcements are a separate feature from the timer and blocking. `SessionController` is still the only state changer, so the shortcut and the menu produce the same phrases.
 - Phrases: “Focus mode started”, “Focus mode paused”, “Focus mode resumed”, “Focus mode stopped”. Terminate and timer expiry both use “Focus mode stopped”.
 - Speech uses the built-in offline `AVSpeechSynthesizer`. No network and no extra permission. If speech cannot start, a short system chime plays. If both fail, the session still changes state.
-- A new announcement stops the current utterance immediately, so rapid toggles do not queue a backlog.
+- A new announcement keeps only the latest phrase. Speech is stopped even if `AVSpeechSynthesizer.isSpeaking` is still false just after `speak()`. If a stale utterance still starts, it is stopped immediately and the latest phrase is spoken, so rapid toggles do not queue a backlog.
 - Restore after relaunch, ticks that do not change phase, and no-op actions are silent.
-- **Settings → General** has **Announce when focus mode starts, pauses, or stops**, on by default. Turning it off stops any current speech.
+- **Settings → General** has **Announce when focus mode starts, pauses, resumes, or stops**, on by default. Turning it off stops any current speech.
 - Settings JSON that predates this field still loads: missing `announceSessionChanges` defaults to on, and the rest of the saved settings are kept.
 - Automated tests, UI tests, and the smoke test do not speak.
 
@@ -479,12 +479,12 @@ Unit tests are required. Integration and UI tests are added where they give real
 - Settings model: duplicates, protected apps rejected.
 - Shortcut mapping: toggle behavior per state.
 - Quit policy: one quit request per process ID, hide after the grace period, hide immediately when the quit request is refused, new process gets a new request (with a fake process table and clock).
-- Announcements: phrases for start, pause, resume, terminate, and expiry; no announcement for no-op actions or restore; setting off suppresses announcements; turning the setting off stops current speech; a failing announcer does not block session changes; legacy settings JSON without `announceSessionChanges` keeps saved values and defaults announcements to on.
+- Announcements: phrases for start, pause, resume, terminate, and expiry; no announcement for no-op actions or restore; setting off suppresses announcements; turning the setting off stops current speech; legacy settings JSON without `announceSessionChanges` keeps saved values and defaults announcements to on.
 
 ### Integration tests (`FocusIntegrationTests`, `xcodebuild test`)
 
 - **Session controller with persistence:** run start, pause, resume, terminate, and expiry through `SessionController` with an isolated `UserDefaults` suite (unique name per test, removed afterwards), then create a new controller from the same suite to check restore after relaunch. Also check that blockers and the block page server are turned on only while running. Restore stays silent; later resume and terminate still announce. Legacy settings JSON loads without resetting saved values.
-- **Speech announcer:** a fake speech engine records phrases without speaking. Rapid announcements replace the current utterance. If speech cannot start, a chime plays.
+- **Speech announcer:** a fake speech engine records phrases without speaking. Rapid announcements replace the current utterance. If speech cannot start, a chime plays and the session still changes state. `LiveSpeechSynthesizer` is tested with scripted playback that ignores stop until start. Rapid announcements cut the first phrase and then speak the latest. A single announcement is not swallowed.
 - **Real app quit:** build and launch a tiny disposable AppKit app (`TestSupport/QuitTestApp`) that has its own bundle ID. One variant quits on request; another ignores quit requests (like an app showing a save dialog). The test checks that the first variant exits after one quit request, and that the second stays running, receives only one quit request, and is hidden after the grace period (or immediately if it refuses the request). The test app is terminated by the test at the end. Protected apps are never touched.
 - **Block page server:** start the loopback server (system-assigned port), request `/blocked` with `URLSession`, check status 200 and the page content, check it is not reachable on a non-loopback address, and check it stops when the session pauses.
 - **Browser adapter against a fake:** the browser blocker is tested with a fake scripting layer that records commands, to check that non-running browsers are skipped, every script contains the `is running` guard, Safari and Chromium adapters use their own tab wording, windows with no tabs are skipped, blocked URLs produce a redirect to the block page, allowed URLs do not, and the block page itself is not redirected. Real browsers are covered by validation on macOS and the manual checklist, because CI runners have no granted Automation permission.

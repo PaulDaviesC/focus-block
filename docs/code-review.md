@@ -37,3 +37,35 @@ Independent review of commit `c83b65c` on pull request #1. The reviewer and the 
 #### 7. Hotkey validation note was out of date
 - **Finding:** The reviewer verified that real global hotkeys work when Focus Block is launched as an app.
 - **Resolution:** Design section 18.4 now records that `⌃⌥⌘F` and `⌃⌥⌘T` work via CGEvent and System Events.
+
+## Pull request #2 — spoken announcements, review of `93ec76f`
+
+Independent review of the announcements pull request. Suggested fixes were treated as non-binding.
+
+### Important
+
+#### 1. Rapid announcements could queue because `isSpeaking` stays false after `speak()`
+- **Finding:** `SystemSpeechEngine.stopImmediately()` stopped only when `synthesizer.isSpeaking` was true. On this Mac, `isSpeaking` was still false immediately after `speak()`, so a second announcement queued and both phrases played.
+- **Resolution:** `stopImmediately()` now always calls `stopSpeaking(at: .immediate)`. On this Mac that still left a not-yet-started utterance queued, so `LiveSpeechSynthesizer` keeps only the latest phrase, stops a stale utterance when it starts, and speaks the latest one after the stale one ends. A local check with the real synthesizer confirmed that a single “Focus mode started” still finishes, a rapid “Focus mode paused” cuts the first phrase to a few milliseconds, and only the latest phrase then plays in full.
+
+### Minor
+
+#### 2. Unused synthesizer delegate on `SpeechAnnouncer`
+- **Finding:** `SpeechAnnouncer` conformed to `AVSpeechSynthesizerDelegate` without using it.
+- **Resolution:** Removed the unused conformance.
+
+#### 3. Settings label omitted resume
+- **Finding:** The General toggle said starts, pauses, or stops.
+- **Resolution:** The label now includes resume. The UI-test fallback string matches.
+
+#### 4. Interrupt coverage used only a fake engine
+- **Finding:** Tests did not cover `SystemSpeechEngine` interrupt behavior.
+- **Resolution:** Integration tests drive `LiveSpeechSynthesizer` with scripted playback that ignores stop until start, matching the real synthesizer. Rapid announcements cut the first phrase and then speak the latest; a single announcement still finishes. The tests do not play audio.
+
+#### 5. Unavailable-speech test was a no-op
+- **Finding:** `FailingAnnouncer` did nothing, so the session-controller test did not exercise unavailable speech.
+- **Resolution:** Removed that no-op. An integration test now uses `SpeechAnnouncer` with speech that cannot start, and checks that start and terminate still change session state.
+
+#### 6. Sendable warnings in `SpeechAnnouncer.swift`
+- **Finding:** The compiler warned about a non-Sendable closure passed to `DispatchQueue.main.async`, and about `AVSpeechSynthesizer` stored on a Sendable class.
+- **Resolution:** The main-queue hop takes a `@Sendable` closure. `SystemSpeechEngine` and `LiveSpeechSynthesizer` are `@unchecked Sendable`.
