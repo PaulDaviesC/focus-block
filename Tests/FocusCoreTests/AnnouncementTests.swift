@@ -2,11 +2,14 @@ import FocusCore
 import XCTest
 
 final class AnnouncementTests: XCTestCase {
-    func testSpokenPhrases() {
-        XCTAssertEqual(SessionAnnouncement.started.spokenText, "Focus mode started")
-        XCTAssertEqual(SessionAnnouncement.paused.spokenText, "Focus mode paused")
-        XCTAssertEqual(SessionAnnouncement.resumed.spokenText, "Focus mode resumed")
-        XCTAssertEqual(SessionAnnouncement.stopped.spokenText, "Focus mode stopped")
+    func testChimeSoundsAreDistinctForStartPauseAndStop() {
+        XCTAssertEqual(SessionAnnouncement.started.chimeSoundName, "Glass")
+        XCTAssertEqual(SessionAnnouncement.paused.chimeSoundName, "Tink")
+        XCTAssertEqual(SessionAnnouncement.stopped.chimeSoundName, "Basso")
+        XCTAssertEqual(SessionAnnouncement.resumed.chimeSoundName, SessionAnnouncement.started.chimeSoundName)
+        XCTAssertNotEqual(SessionAnnouncement.started.chimeSoundName, SessionAnnouncement.paused.chimeSoundName)
+        XCTAssertNotEqual(SessionAnnouncement.started.chimeSoundName, SessionAnnouncement.stopped.chimeSoundName)
+        XCTAssertNotEqual(SessionAnnouncement.paused.chimeSoundName, SessionAnnouncement.stopped.chimeSoundName)
     }
 
     func testAnnouncementsForRealTransitions() {
@@ -44,6 +47,17 @@ final class AnnouncementTests: XCTestCase {
         XCTAssertFalse(settings.notifyWhenSessionEnds)
         XCTAssertTrue(settings.hasCompletedWelcome)
         XCTAssertTrue(settings.announceSessionChanges)
+    }
+
+    func testEarlierPullRequestSettingsKeepFeedbackOff() throws {
+        let json = """
+        {"durationMinutes":30,"blockedApps":[],"blockedWebsites":["focus.example"],"notifyWhenSessionEnds":true,"hasCompletedWelcome":true,"announceSessionChanges":false}
+        """.data(using: .utf8)!
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        XCTAssertEqual(settings.durationMinutes, 30)
+        XCTAssertEqual(settings.blockedWebsites, ["focus.example"])
+        XCTAssertTrue(settings.hasCompletedWelcome)
+        XCTAssertFalse(settings.announceSessionChanges)
     }
 
     func testAnnounceSessionChangesRoundTrip() throws {

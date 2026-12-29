@@ -40,7 +40,7 @@ Focusmo was used only as a reference. Sources: [Focusmo docs](https://focusmo.ap
 3. A countdown timer with a configurable duration (default 25 minutes).
 4. Start, pause, resume, and terminate, from global shortcuts and from the menu bar.
 5. A menu bar countdown and a Settings window.
-6. Spoken announcements when focus mode starts, pauses, resumes, or stops, with a Settings toggle (on by default).
+6. Chime feedback when focus mode starts, pauses, resumes, or stops, with a Settings toggle (on by default).
 7. The GitHub repository `PaulDaviesC/focus-block` with CI, and a DMG on GitHub Releases for every merge to `main`.
 8. Documentation: README, this design, and `docs/release-process.md`.
 
@@ -68,11 +68,11 @@ These are Focusmo features or common extras that were not requested:
 
 ### Daily use
 
-- **Start:** press ⌃⌥⌘F or choose **Start Focus (25 min)** in the menu bar. The menu bar shows the remaining time, for example `24:13`. Blocked apps that are open are asked to quit. Blocked sites in open browser tabs are redirected. If announcements are on, Focus Block says “Focus mode started”.
-- **Pause:** press ⌃⌥⌘F again. The countdown freezes and blocking stops. The menu bar shows a paused marker, for example `⏸ 12:40`. If announcements are on, Focus Block says “Focus mode paused”.
-- **Resume:** press ⌃⌥⌘F again. The countdown and blocking continue. If announcements are on, Focus Block says “Focus mode resumed”.
-- **Terminate:** press ⌃⌥⌘T or choose **Terminate**. The session ends immediately and blocking stops. If announcements are on, Focus Block says “Focus mode stopped”.
-- **Expiry:** when the countdown reaches zero, the session ends, blocking stops, and a notification says the session is finished (if notifications are allowed). If announcements are on, Focus Block says “Focus mode stopped”.
+- **Start:** press ⌃⌥⌘F or choose **Start Focus (25 min)** in the menu bar. The menu bar shows the remaining time, for example `24:13`. Blocked apps that are open are asked to quit. Blocked sites in open browser tabs are redirected. If chimes are on, Focus Block plays the Glass cue.
+- **Pause:** press ⌃⌥⌘F again. The countdown freezes and blocking stops. The menu bar shows a paused marker, for example `⏸ 12:40`. If chimes are on, Focus Block plays the Tink cue.
+- **Resume:** press ⌃⌥⌘F again. The countdown and blocking continue. If chimes are on, Focus Block plays the Glass cue again.
+- **Terminate:** press ⌃⌥⌘T or choose **Terminate**. The session ends immediately and blocking stops. If chimes are on, Focus Block plays the Basso cue.
+- **Expiry:** when the countdown reaches zero, the session ends, blocking stops, and a notification says the session is finished (if notifications are allowed). If chimes are on, Focus Block plays the Basso cue.
 
 ### Menu bar menu
 
@@ -94,7 +94,7 @@ The menu bar uses `MenuBarExtra` with the `.menu` style, so clicking it opens th
 
 | Tab | Contents |
 | --- | --- |
-| General | Session duration in minutes (1 to 240, default 25). Launch at login (off by default). Show notification when a session ends. Announce when focus mode starts, pauses, resumes, or stops (on by default). |
+| General | Session duration in minutes (1 to 240, default 25). Launch at login (off by default). Show notification when a session ends. Play a chime when focus mode starts, pauses, resumes, or stops (on by default). |
 | Apps | List of blocked apps with icon and name. **Add…** opens the Applications folder picker (multiple selection). Remove selected. A note explains that blocked apps are asked to quit during a session. |
 | Websites | List of blocked domains. Text field to add a domain or URL (normalized to a host). Remove selected. Status of the Automation permission per installed supported browser, with a button to open System Settings. |
 | Shortcuts | Two recorders: **Start / Pause / Resume** and **Terminate**. Reset to defaults. |
@@ -177,12 +177,12 @@ focus-block/
 
 | From | Event | To | Effect |
 | --- | --- | --- | --- |
-| idle | Start (shortcut or menu) | running | Deadline = now + duration. Enforce blocking. Announce “Focus mode started”. |
-| running | Pause (shortcut or menu) | paused | Store remaining time. Lift blocking. Announce “Focus mode paused”. |
-| paused | Resume (shortcut or menu) | running | Deadline = now + stored remaining. Enforce blocking again. Announce “Focus mode resumed”. |
-| running or paused | Terminate (shortcut or menu) | idle | Clear session. Lift blocking. Announce “Focus mode stopped”. |
-| running | Countdown reaches zero | idle | Clear session. Lift blocking. Notify. Announce “Focus mode stopped”. |
-| idle | Pause, Resume, or Terminate | idle | Ignored. No announcement. |
+| idle | Start (shortcut or menu) | running | Deadline = now + duration. Enforce blocking. Play Glass. |
+| running | Pause (shortcut or menu) | paused | Store remaining time. Lift blocking. Play Tink. |
+| paused | Resume (shortcut or menu) | running | Deadline = now + stored remaining. Enforce blocking again. Play Glass. |
+| running or paused | Terminate (shortcut or menu) | idle | Clear session. Lift blocking. Play Basso. |
+| running | Countdown reaches zero | idle | Clear session. Lift blocking. Notify. Play Basso. |
+| idle | Pause, Resume, or Terminate | idle | Ignored. No chime. |
 
 ```mermaid
 stateDiagram-v2
@@ -214,18 +214,18 @@ Both are configurable in Settings.
 - **Sleep:** `mach_continuous_time` keeps counting while the Mac sleeps, so a session whose deadline passed during sleep ends on wake. This matches "25 minutes" as real time.
 - **Clock changes:** changing the system clock (manually or by network time sync) does not affect a running session, because the monotonic deadline is the only source of truth while Focus Block is running.
 - **Restore after relaunch:** the saved session also stores the boot session identifier from the `kern.bootsessionuuid` sysctl, which is a new UUID on every boot, and a wall-clock deadline as a fallback. On relaunch, if the saved identifier equals the current one (same boot), the monotonic deadline is still valid and is used. If it differs (the Mac was restarted), the monotonic clock has restarted, so the wall-clock deadline is used instead. Comparing monotonic values alone cannot detect a restart, because the new boot's counter can already be past a saved value. Across a restart, a clock change can therefore still shift the restored session; this is accepted as rare.
-- **Quit or crash:** the session is saved (state, monotonic deadline or remaining time, wall-clock deadline, boot session identifier) whenever it changes. On relaunch, a running session whose deadline has not passed resumes with blocking on; an expired one is discarded; a paused one stays paused. Restore does not announce. Quitting Focus Block stops enforcement while it is not running, because nothing else enforces the rules. This is a personal focus aid, not a lock.
+- **Quit or crash:** the session is saved (state, monotonic deadline or remaining time, wall-clock deadline, boot session identifier) whenever it changes. On relaunch, a running session whose deadline has not passed resumes with blocking on; an expired one is discarded; a paused one stays paused. Restore does not play a chime. Quitting Focus Block stops enforcement while it is not running, because nothing else enforces the rules. This is a personal focus aid, not a lock.
 
-### Spoken announcements
+### Chime feedback
 
-- Announcements are a separate feature from the timer and blocking. `SessionController` is still the only state changer, so the shortcut and the menu produce the same phrases.
-- Phrases: “Focus mode started”, “Focus mode paused”, “Focus mode resumed”, “Focus mode stopped”. Terminate and timer expiry both use “Focus mode stopped”.
-- Speech uses the built-in offline `AVSpeechSynthesizer`. No network and no extra permission. If speech cannot start, a short system chime plays. If both fail, the session still changes state.
-- A new announcement keeps only the latest phrase. Speech is stopped even if `AVSpeechSynthesizer.isSpeaking` is still false just after `speak()`. If a stale utterance still starts, it is stopped immediately and the latest phrase is spoken, so rapid toggles do not queue a backlog.
+- Chimes are a separate feature from the timer and blocking. `SessionController` is still the only state changer, so the shortcut and the menu play the same cues.
+- Cues use built-in macOS sounds: **Glass** for start, **Tink** for pause, and **Basso** for stop. Resume reuses Glass because both start and resume mean the session is running. Terminate and timer expiry both use Basso.
+- Playback uses `NSSound` with the system sounds in `/System/Library/Sounds`. No network, no extra permission, and no bundled audio files. If a sound cannot play, the session still changes state.
+- A new cue stops the current sound first, so rapid toggles do not stack a backlog.
 - Restore after relaunch, ticks that do not change phase, and no-op actions are silent.
-- **Settings → General** has **Announce when focus mode starts, pauses, resumes, or stops**, on by default. Turning it off stops any current speech.
-- Settings JSON that predates this field still loads: missing `announceSessionChanges` defaults to on, and the rest of the saved settings are kept.
-- Automated tests, UI tests, and the smoke test do not speak.
+- **Settings → General** has **Play a chime when focus mode starts, pauses, resumes, or stops**, on by default. Turning it off stops any current cue.
+- Settings JSON from v1 still loads: missing `announceSessionChanges` defaults to on. Settings saved by the earlier test build of this pull request still load, including a choice to leave feedback off.
+- Automated tests, UI tests, and the smoke test do not play chimes.
 
 ### Global shortcuts without Accessibility permission
 
@@ -331,7 +331,7 @@ flowchart LR
     HK[Global shortcuts<br/>KeyboardShortcuts / Carbon] --> SC[SessionController]
     MB[Menu bar<br/>MenuBarExtra] --> SC
     SC --> SM[Session state machine<br/>FocusCore]
-    SC --> AN[Announcer<br/>AVSpeechSynthesizer]
+    SC --> AN[Chime announcer<br/>NSSound]
     SM --> TM[Deadline timer<br/>injected clock]
     SM --> ST[(Saved session<br/>UserDefaults)]
     SM -- running? --> AB[App blocker<br/>NSWorkspace, quit then hide]
@@ -346,7 +346,7 @@ flowchart LR
     BR --> BP
 ```
 
-- `SessionController` is the only component that changes state. It receives events from shortcuts and the menu, drives the state machine, persists the session, turns enforcement, the block page server, and the App Nap activity on or off, and announces real phase changes when that setting is on.
+- `SessionController` is the only component that changes state. It receives events from shortcuts and the menu, drives the state machine, persists the session, turns enforcement, the block page server, and the App Nap activity on or off, and plays a chime for real phase changes when that setting is on.
 - Blockers sit behind protocols (`AppBlocking`, `WebsiteBlocking`), so `FocusCore` tests use fakes.
 - The clock is injected (`Clock` protocol) so tests can simulate sleep, expiry, and clock changes.
 - Persistence sits behind a `SessionStore` / `SettingsStore` protocol backed by a `UserDefaults` suite, so tests use an isolated suite.
@@ -355,7 +355,7 @@ flowchart LR
 
 ### Persistence
 
-- Settings (duration, app list, website list, notification preference, announcement preference) in `UserDefaults`. Launch at login is not stored in `UserDefaults`; its state is read from `SMAppService.mainApp.status`. Older saved settings without `announceSessionChanges` load with announcements on.
+- Settings (duration, app list, website list, notification preference, announcement preference) in `UserDefaults`. Launch at login is not stored in `UserDefaults`; its state is read from `SMAppService.mainApp.status`. Older saved settings without `announceSessionChanges` load with chimes on. Settings from the earlier test build of this pull request keep their saved on or off value.
 - Shortcuts stored by KeyboardShortcuts in `UserDefaults`.
 - Active session (state, monotonic deadline or remaining time, wall-clock deadline, boot session identifier) in `UserDefaults`, written on every transition.
 - No database is needed.
@@ -366,7 +366,6 @@ flowchart LR
 | --- | --- | --- |
 | Automation, per browser | Website blocking | First session with websites listed, for each running supported browser. |
 | Notifications (optional) | "Session finished" notice | First launch or first expiry. The app works without it. |
-| Speech | Spoken focus-mode announcements | Built-in offline `AVSpeechSynthesizer`. No extra permission. |
 | Accessibility | Not needed | Never requested. |
 | Administrator password | Not needed | Never requested. |
 
@@ -479,12 +478,12 @@ Unit tests are required. Integration and UI tests are added where they give real
 - Settings model: duplicates, protected apps rejected.
 - Shortcut mapping: toggle behavior per state.
 - Quit policy: one quit request per process ID, hide after the grace period, hide immediately when the quit request is refused, new process gets a new request (with a fake process table and clock).
-- Announcements: phrases for start, pause, resume, terminate, and expiry; no announcement for no-op actions or restore; setting off suppresses announcements; turning the setting off stops current speech; legacy settings JSON without `announceSessionChanges` keeps saved values and defaults announcements to on.
+- Chimes: Glass for start and resume, Tink for pause, Basso for stop, terminate, and expiry; no chime for no-op actions or restore; setting off suppresses chimes; turning the setting off stops the current cue; v1 settings JSON without `announceSessionChanges` keeps saved values and defaults chimes to on; earlier pull-request settings keep a saved off value.
 
 ### Integration tests (`FocusIntegrationTests`, `xcodebuild test`)
 
-- **Session controller with persistence:** run start, pause, resume, terminate, and expiry through `SessionController` with an isolated `UserDefaults` suite (unique name per test, removed afterwards), then create a new controller from the same suite to check restore after relaunch. Also check that blockers and the block page server are turned on only while running. Restore stays silent; later resume and terminate still announce. Legacy settings JSON loads without resetting saved values.
-- **Speech announcer:** a fake speech engine records phrases without speaking. Rapid announcements replace the current utterance. If speech cannot start, a chime plays and the session still changes state. `LiveSpeechSynthesizer` is tested with scripted playback that ignores stop until start. Rapid announcements cut the first phrase and then speak the latest. A single announcement is not swallowed.
+- **Session controller with persistence:** run start, pause, resume, terminate, and expiry through `SessionController` with an isolated `UserDefaults` suite (unique name per test, removed afterwards), then create a new controller from the same suite to check restore after relaunch. Also check that blockers and the block page server are turned on only while running. Restore stays silent; later resume and terminate still request a chime. Legacy settings JSON loads without resetting saved values.
+- **Chime announcer:** a recording player checks Glass, Tink, and Basso without playing audio. Rapid cues stop the previous sound. A missing sound does not block session changes. The built-in sound names resolve with `NSSound`.
 - **Real app quit:** build and launch a tiny disposable AppKit app (`TestSupport/QuitTestApp`) that has its own bundle ID. One variant quits on request; another ignores quit requests (like an app showing a save dialog). The test checks that the first variant exits after one quit request, and that the second stays running, receives only one quit request, and is hidden after the grace period (or immediately if it refuses the request). The test app is terminated by the test at the end. Protected apps are never touched.
 - **Block page server:** start the loopback server (system-assigned port), request `/blocked` with `URLSession`, check status 200 and the page content, check it is not reachable on a non-loopback address, and check it stops when the session pauses.
 - **Browser adapter against a fake:** the browser blocker is tested with a fake scripting layer that records commands, to check that non-running browsers are skipped, every script contains the `is running` guard, Safari and Chromium adapters use their own tab wording, windows with no tabs are skipped, blocked URLs produce a redirect to the block page, allowed URLs do not, and the block page itself is not redirected. Real browsers are covered by validation on macOS and the manual checklist, because CI runners have no granted Automation permission.
@@ -495,13 +494,13 @@ Unit tests are required. Integration and UI tests are added where they give real
 - Resource bundles (KeyboardShortcuts) are inside `Contents/Resources`.
 - `codesign --verify --deep --strict --verbose=2` passes; release builds show the certificate-based designated requirement.
 - Mount the DMG, check it contains the app and an Applications symlink, copy the app to a temporary directory, unmount.
-- Launch the copied app with test arguments (so it does not register a login item and does not speak), wait a few seconds, check the process is still running, then quit it. This catches missing resource bundles and launch crashes.
+- Launch the copied app with test arguments (so it does not register a login item and does not play a chime), wait a few seconds, check the process is still running, then quit it. This catches missing resource bundles and launch crashes.
 
 ### UI tests (`FocusBlockUITests`, XCUITest)
 
 The UI tests run with `xcodebuild test` against the app built by the same Xcode project that produces the shipped app.
 
-UI tests launch the app with launch arguments that use an isolated `UserDefaults` suite, disable real enforcement, prevent login-item registration, and mute speech, so tests do not quit apps, control browsers, add Login Items, or speak on the runner. Global shortcuts are not sent by UI tests, because synthesizing global hotkeys is unreliable on CI; shortcut behavior is covered by unit tests and the manual checklist.
+UI tests launch the app with launch arguments that use an isolated `UserDefaults` suite, disable real enforcement, prevent login-item registration, and mute chimes, so tests do not quit apps, control browsers, add Login Items, or play sounds on the runner. Global shortcuts are not sent by UI tests, because synthesizing global hotkeys is unreliable on CI; shortcut behavior is covered by unit tests and the manual checklist.
 
 Driving a `MenuBarExtra` menu of an `LSUIElement` app from XCUITest can be flaky on a headless runner. Settings tests therefore do not depend on it: the launch argument `--ui-testing-open-settings` opens the Settings window at launch. A separate menu bar test checks the status item and its menu, and if the runner cannot reach status items, it is skipped with a clear message in the log rather than failing the run; the menu is then covered by the manual checklist.
 
@@ -510,7 +509,7 @@ Driving a `MenuBarExtra` menu of an `LSUIElement` app from XCUITest can be flaky
 - Settings (opened by the launch argument, and from the menu when the menu bar test can drive it) appears in front (the window is hittable).
 - Add and remove a website; invalid input is rejected; the list persists after relaunch.
 - Change the duration and check it is kept after relaunch.
-- The announcements toggle is on by default and stays off after relaunch when turned off.
+- The chime toggle is on by default and stays off after relaunch when turned off.
 - Shortcuts tab shows the two default shortcuts.
 
 ### Validation on macOS during the build
@@ -527,7 +526,7 @@ Before the pull request is finished, the builder validates website blocking on a
 - Sleep past the deadline ends the session on wake.
 - Quit and relaunch during a session restores it.
 - Settings opens in front of other windows.
-- Start, pause, resume, terminate, and expiry speak the matching phrase when announcements are on. Restore after relaunch is silent. Turning the Settings toggle off stops announcements.
+- Start, pause, resume, terminate, and expiry play the matching chime when the setting is on. Restore after relaunch is silent. Turning the Settings toggle off stops the current cue.
 - Update to the next release: Automation permission still granted? Gatekeeper asks again?
 - Moving from the ad-hoc signed pull request test DMG to the first certificate-signed release changes the designated requirement (from the binary's cdhash to the certificate), so Automation permission must be granted once more on the first release. Uninstall or replace the test build first.
 
@@ -578,7 +577,7 @@ Before the pull request is finished, the builder validates website blocking on a
 | 14 | Build system | XcodeGen + `xcodebuild` builds the app, integration tests, and UI tests; `FocusCore` is a local Swift package tested with `swift test` |
 | 15 | Architectures | Universal (`arm64` and `x86_64`) for every build, including the pre-merge test DMG |
 | 16 | Timer clock | Monotonic `mach_continuous_time`; after relaunch, same boot detected with `kern.bootsessionuuid`, otherwise wall-clock fallback |
-| 17 | Spoken announcements | Offline `AVSpeechSynthesizer`; on by default; Settings toggle; silent restore; interrupt current speech on rapid changes; chime if speech cannot start |
+| 17 | Chime feedback | Built-in `NSSound` cues: Glass for start and resume, Tink for pause, Basso for stop; on by default; Settings toggle; silent restore; stop the current cue on rapid changes |
 
 ## 17. Sources
 
@@ -613,4 +612,4 @@ These notes record details that real macOS behavior clarified while building v1.
 2. **AppleScript separator.** Returning tab fields with the AppleScript constant `tab` inside `tell application` produced the letters `tab` instead of a tab character. Scripts now use `ASCII character 9`.
 3. **Validation performed.** On macOS 26.6.2 with Safari and Chrome: Automation prompts appeared for Focus Block; after Allow, `example.com` redirected to the loopback block page in both browsers; pause left Safari on `example.com`; resume redirected again; a disposable test app was quit at session start; Settings opened in front; the menu started, paused, resumed, and terminated a session. The block page server bound to `127.0.0.1` only.
 4. **Hotkeys and remaining checks.** The independent reviewer verified that real global hotkeys work when Focus Block is launched as an app: `⌃⌥⌘F` starts, pauses, and resumes, and `⌃⌥⌘T` terminates, using both CGEvent and System Events. Edge and Brave were not installed during the build. Private windows were not checked. Gatekeeper Open Anyway, sleep/wake, and update-to-next-release checks remain on Paul's Mac.
-5. **Spoken announcements.** Added after v1 as a separate feature. Session changes speak “Focus mode started”, “Focus mode paused”, “Focus mode resumed”, or “Focus mode stopped” with offline `AVSpeechSynthesizer`. Restore is silent. Tests mute speech.
+5. **Chime feedback.** Added after v1 as a separate feature. Session changes play Glass, Tink, or Basso. Resume reuses Glass. Restore is silent. Tests mute chimes. The owner asked for chime-only feedback.

@@ -50,7 +50,7 @@ final class AppModel: ObservableObject {
             blockPageServer = BlockPageServer()
         }
 
-        let announcer: SessionAnnouncing = options.isTesting ? NoOpAnnouncer() : SpeechAnnouncer()
+        let announcer: SessionAnnouncing = options.isTesting ? NoOpAnnouncer() : ChimeAnnouncer()
         let controller = SessionController(
             clock: SystemClock(),
             sessionStore: sessionStore,

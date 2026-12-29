@@ -31,7 +31,7 @@ Focus Block lives in the menu bar. There is no Dock icon.
 1. Open **Settings…** from the menu bar.
 2. On **Apps**, click **Add…** and choose applications to block.
 3. On **Websites**, add domains such as `facebook.com`. Subdomains are included.
-4. Optionally change the duration (1 to 240 minutes), the shortcuts, and spoken announcements.
+4. Optionally change the duration (1 to 240 minutes), the shortcuts, and chime feedback.
 5. Start a session from the menu bar or with the start shortcut.
 
 While a session is running:
@@ -42,7 +42,7 @@ While a session is running:
 
 **Pause** freezes the countdown and lifts blocking. **Resume** continues both. **Terminate** ends the session immediately. When the countdown reaches zero, the session ends and a notification is shown if notifications are allowed.
 
-By default, Focus Block also speaks a short offline announcement: “Focus mode started”, “Focus mode paused”, “Focus mode resumed”, and “Focus mode stopped”. Stop covers both Terminate and timer expiry. The same phrases are used for the shortcut and the menu. A rapid second change interrupts the previous phrase so announcements do not pile up. If speech is unavailable, a short chime plays instead, and the session still runs normally. Restoring a saved session after relaunch is silent. Turn announcements off in **Settings → General**. Existing saved settings are kept when you upgrade.
+By default, Focus Block also plays a short built-in chime: **Glass** when a session starts or resumes, **Tink** when it pauses, and **Basso** when it stops. Stop covers both Terminate and timer expiry. Resume reuses the start cue because both mean the session is running again. The same cues are used for the shortcut and the menu. A rapid second change stops the previous cue so sounds do not pile up. Restoring a saved session after relaunch is silent. Turn chimes off in **Settings → General**. Existing saved settings are kept when you upgrade, including a choice to leave feedback off.
 
 The session is saved. If you quit and relaunch Focus Block while time remains, the session continues. Quitting Focus Block stops enforcement until it is running again.
 
@@ -77,7 +77,6 @@ Both shortcuts are global and can be changed in **Settings → Shortcuts**. Term
 | --- | --- | --- |
 | Automation, per browser | Website blocking | The first session that has websites listed, for each running supported browser. Click **Allow**. |
 | Notifications | Optional “session finished” notice | First launch or first expiry. The app works without it. |
-| Speech | Spoken focus-mode announcements | Uses built-in offline macOS speech. No extra permission. |
 | Accessibility | Not used | Never requested. |
 | Administrator password | Not used | Never requested. |
 

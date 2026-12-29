@@ -1,22 +1,22 @@
 import Foundation
 
-/// Spoken phrases for real session changes. Restore and no-op events produce none.
+/// Chime cues for real session changes. Restore and no-op events produce none.
 public enum SessionAnnouncement: String, Equatable, Sendable {
     case started
     case paused
     case resumed
     case stopped
 
-    public var spokenText: String {
+    /// Built-in macOS sound name. Resume reuses the start cue because both mean
+    /// the session is running again.
+    public var chimeSoundName: String {
         switch self {
-        case .started:
-            return "Focus mode started"
+        case .started, .resumed:
+            return "Glass"
         case .paused:
-            return "Focus mode paused"
-        case .resumed:
-            return "Focus mode resumed"
+            return "Tink"
         case .stopped:
-            return "Focus mode stopped"
+            return "Basso"
         }
     }
 
@@ -50,7 +50,7 @@ public final class NoOpAnnouncer: SessionAnnouncing, @unchecked Sendable {
     public func stop() {}
 }
 
-/// Records announcements for tests. Does not speak.
+/// Records announcements for tests. Does not play sound.
 public final class RecordingAnnouncer: SessionAnnouncing, @unchecked Sendable {
     public private(set) var announcements: [SessionAnnouncement] = []
     public private(set) var stopCount = 0

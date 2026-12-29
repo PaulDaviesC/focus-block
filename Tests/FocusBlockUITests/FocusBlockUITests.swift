@@ -164,11 +164,11 @@ final class FocusBlockUITests: XCTestCase {
     }
 
     private func announcementToggle(in app: XCUIApplication) -> XCUIElement {
-        let identified = app.descendants(matching: .any)["announce-toggle"]
+        let identified = app.descendants(matching: .any)["chime-toggle"]
         if identified.exists {
             return identified
         }
-        return app.checkBoxes["Announce when focus mode starts, pauses, resumes, or stops"]
+        return app.checkBoxes["Play a chime when focus mode starts, pauses, resumes, or stops"]
     }
 
     private func toggleValue(_ toggle: XCUIElement) -> Int {

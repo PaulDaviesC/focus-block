@@ -157,7 +157,7 @@ final class SessionControllerTests: XCTestCase {
         XCTAssertEqual(controller.snapshot.phase, .idle)
     }
 
-    func testTurningAnnouncementsOffStopsCurrentSpeech() {
+    func testTurningChimesOffStopsCurrentSound() {
         let announcer = RecordingAnnouncer()
         let (controller, _, _, _, _, _) = makeController(announcer: announcer)
         controller.handle(.start)
