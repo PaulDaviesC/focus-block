@@ -92,6 +92,21 @@ protocol BrowserScripting: AnyObject {
     func evaluate(_ source: String) throws -> String
 }
 
+protocol AutomationStatusChecking: AnyObject {
+    /// Called off the main thread. Returns true only when Automation is currently denied.
+    func isDenied(bundleIdentifier: String) -> Bool
+}
+
+final class LiveAutomationStatusChecker: AutomationStatusChecking {
+    func isDenied(bundleIdentifier: String) -> Bool {
+        guard let browser = SupportedBrowser.allCases.first(where: { $0.bundleIdentifier == bundleIdentifier }) else {
+            return false
+        }
+        return AutomationPermission.status(for: browser) == .denied
+    }
+}
+
+
 enum BrowserScriptError: Error {
     case compilationFailed
     case executionFailed(Int)

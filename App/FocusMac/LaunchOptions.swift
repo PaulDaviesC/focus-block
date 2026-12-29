@@ -14,7 +14,16 @@ struct LaunchOptions: Equatable {
         arguments: [String] = CommandLine.arguments,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> LaunchOptions {
+        #if DEBUG
         let uiTesting = arguments.contains("--ui-testing")
+        let openSettings = arguments.contains("--ui-testing-open-settings")
+        let disableEnforcementFlag = arguments.contains("--disable-enforcement")
+        #else
+        let uiTesting = false
+        let openSettings = false
+        let disableEnforcementFlag = false
+        #endif
+
         let smokeTest = arguments.contains("--smoke-test")
         let xctest = environment["XCTestConfigurationFilePath"] != nil
         let suite: String?
@@ -34,9 +43,9 @@ struct LaunchOptions: Equatable {
         let testing = uiTesting || smokeTest || xctest || verifyPath != nil
         return LaunchOptions(
             uiTesting: uiTesting,
-            openSettings: arguments.contains("--ui-testing-open-settings"),
+            openSettings: openSettings,
             smokeTest: smokeTest,
-            disableEnforcement: arguments.contains("--disable-enforcement") || uiTesting || smokeTest,
+            disableEnforcement: disableEnforcementFlag || uiTesting || smokeTest,
             skipWelcome: arguments.contains("--skip-welcome") || testing,
             defaultsSuite: suite,
             verifyAppleEventsPath: verifyPath,

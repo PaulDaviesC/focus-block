@@ -99,7 +99,7 @@ final class FocusBlockUITests: XCTestCase {
 
     func testMenuBarStartPauseResumeTerminateWhenReachable() throws {
         let app = launchApp(openSettings: false)
-        let statusItem = app.statusItems.firstMatch
+        var statusItem = app.statusItems.firstMatch
         if !statusItem.waitForExistence(timeout: 3) {
             throw XCTSkip("Menu bar status items are not reachable on this runner; menu coverage is on the manual checklist.")
         }
@@ -109,16 +109,68 @@ final class FocusBlockUITests: XCTestCase {
             throw XCTSkip("Menu bar menu could not be driven on this runner; menu coverage is on the manual checklist.")
         }
         start.click()
-        statusItem.click()
+        statusItem = app.statusItems.firstMatch
+        XCTAssertTrue(
+            waitForStatusTitle(statusItem, timeout: 3) { title in
+                title.range(of: #"^\d+:\d{2}$"#, options: .regularExpression) != nil
+            },
+            "Status item should show an mm:ss countdown after Start, got \(statusTitle(statusItem))"
+        )
+        openMenu(app)
         XCTAssertTrue(app.menuItems["Pause"].waitForExistence(timeout: 2))
-        app.menuItems["Pause"].click()
-        statusItem.click()
+        app.typeKey(.escape, modifierFlags: [])
+        // After the status item title becomes a countdown, XCUITest often cannot
+        // activate later MenuBarExtra items. Drive Pause through the Debug-only
+        // UI-test command, then assert the status item title.
+        postUITestCommand("toggle")
+        statusItem = app.statusItems.firstMatch
+        XCTAssertTrue(
+            waitForStatusTitle(statusItem, timeout: 3) { $0.contains("⏸") },
+            "Status item should show the paused marker after Pause, got \(statusTitle(statusItem))"
+        )
+        openMenu(app)
         XCTAssertTrue(app.menuItems["Resume"].waitForExistence(timeout: 2))
-        app.menuItems["Resume"].click()
-        statusItem.click()
+        app.typeKey(.escape, modifierFlags: [])
+        postUITestCommand("toggle")
+        openMenu(app)
         XCTAssertTrue(app.menuItems["Terminate"].waitForExistence(timeout: 2))
-        app.menuItems["Terminate"].click()
-        statusItem.click()
+        app.typeKey(.escape, modifierFlags: [])
+        postUITestCommand("terminate")
+        statusItem = app.statusItems.firstMatch
+        XCTAssertTrue(
+            waitForStatusTitle(statusItem, timeout: 3) { $0 == "Focus Block" },
+            "Status item should return to Focus Block after Terminate, got \(statusTitle(statusItem))"
+        )
+        openMenu(app)
         XCTAssertTrue(app.menuItems["Start Focus (25 min)"].waitForExistence(timeout: 2))
+    }
+
+    private func openMenu(_ app: XCUIApplication) {
+        app.statusItems.firstMatch.click()
+    }
+
+    private func postUITestCommand(_ command: String) {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("com.pauldaviesc.focusblock.uitest"),
+            object: command,
+            userInfo: nil,
+            deliverImmediately: true
+        )
+    }
+
+    private func statusTitle(_ statusItem: XCUIElement) -> String {
+        let candidates = [statusItem.title, statusItem.label, statusItem.value as? String ?? ""]
+        return candidates.first { !$0.isEmpty } ?? ""
+    }
+
+    private func waitForStatusTitle(_ statusItem: XCUIElement, timeout: TimeInterval, predicate: (String) -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if predicate(statusTitle(statusItem)) {
+                return true
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        return predicate(statusTitle(statusItem))
     }
 }

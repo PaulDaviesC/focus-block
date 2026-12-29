@@ -78,7 +78,7 @@ Both shortcuts are global and can be changed in **Settings → Shortcuts**. Term
 | Accessibility | Not used | Never requested. |
 | Administrator password | Not used | Never requested. |
 
-If Automation is denied, website blocking does not work in that browser. **Settings → Websites** shows the status for each installed supported browser and can open **System Settings → Privacy & Security → Automation**.
+If Automation is denied, website blocking does not work in that browser. **Settings → Websites** shows the status for each installed supported browser and can open **System Settings → Privacy & Security → Automation**. After you grant permission there, Focus Block picks it up on the next poll; you do not need to relaunch the app.
 
 The first time a browser is not running, Settings shows **Open the browser to check**, because macOS cannot report Automation status for a browser that is not running.
 

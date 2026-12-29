@@ -10,10 +10,18 @@ struct FocusBlockApp: App {
             MenuContent()
                 .environmentObject(appDelegate.model)
         } label: {
-            Text(appDelegate.model.snapshot.menuBarTitle)
-                .accessibilityIdentifier("menu-bar-label")
+            MenuBarStatusLabel(model: appDelegate.model)
         }
         .menuBarExtraStyle(.menu)
+    }
+}
+
+private struct MenuBarStatusLabel: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Text(model.snapshot.menuBarTitle)
+            .accessibilityIdentifier("menu-bar-label")
     }
 }
 

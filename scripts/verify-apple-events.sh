@@ -12,7 +12,7 @@ if codesign -dv "$APP_PATH" 2>&1 | grep -q "runtime"; then
   exit 1
 fi
 
-"$BINARY" --verify-apple-events "$RESULT" --skip-welcome --disable-enforcement >/tmp/focus-block-ae.log 2>&1 &
+"$BINARY" --verify-apple-events "$RESULT" --skip-welcome >/tmp/focus-block-ae.log 2>&1 &
 PID=$!
 for _ in $(seq 1 20); do
   if [ -s "$RESULT" ]; then

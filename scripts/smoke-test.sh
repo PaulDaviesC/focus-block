@@ -59,7 +59,16 @@ cp -R "$APP" "$COPY_DIR/Focus Block.app"
 hdiutil detach "$MOUNT" -quiet
 
 COPIED="$COPY_DIR/Focus Block.app"
-"$COPIED/Contents/MacOS/Focus Block" --smoke-test --skip-welcome --disable-enforcement >/tmp/focus-block-smoke.log 2>&1 &
+if strings "$COPIED/Contents/MacOS/Focus Block" | grep -q -- "--ui-testing-open-settings"; then
+  echo "Release binary still contains the UI-testing Settings hook" >&2
+  exit 1
+fi
+if strings "$COPIED/Contents/MacOS/Focus Block" | grep -q "FakeBrowserEngine"; then
+  echo "Release binary still contains FakeBrowserEngine" >&2
+  exit 1
+fi
+
+"$COPIED/Contents/MacOS/Focus Block" --smoke-test --skip-welcome >/tmp/focus-block-smoke.log 2>&1 &
 APP_PID=$!
 sleep 4
 if ! kill -0 "$APP_PID" 2>/dev/null; then

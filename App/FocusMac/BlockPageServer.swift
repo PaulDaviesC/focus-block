@@ -75,6 +75,14 @@ final class BlockPageServer: BlockPageServing, @unchecked Sendable {
 
     private func accept(_ connection: NWConnection) {
         connections.append(connection)
+        connection.stateUpdateHandler = { [weak self] state in
+            switch state {
+            case .cancelled, .failed:
+                self?.forget(connection)
+            default:
+                break
+            }
+        }
         connection.start(queue: queue)
         receive(on: connection)
     }
@@ -86,6 +94,7 @@ final class BlockPageServer: BlockPageServing, @unchecked Sendable {
                 self.respond(on: connection)
             } else if isComplete || error != nil {
                 connection.cancel()
+                self.forget(connection)
             } else {
                 self.receive(on: connection)
             }
@@ -99,8 +108,13 @@ final class BlockPageServer: BlockPageServing, @unchecked Sendable {
         response.append(Data("Content-Length: \(html.count)\r\n".utf8))
         response.append(Data("Connection: close\r\n\r\n".utf8))
         response.append(html)
-        connection.send(content: response, completion: .contentProcessed { _ in
+        connection.send(content: response, completion: .contentProcessed { [weak self] _ in
             connection.cancel()
+            self?.forget(connection)
         })
+    }
+
+    private func forget(_ connection: NWConnection) {
+        connections.removeAll { $0 === connection }
     }
 }

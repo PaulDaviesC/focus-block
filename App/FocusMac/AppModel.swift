@@ -70,6 +70,7 @@ final class AppModel: ObservableObject {
         controller.restoreIfNeeded()
         snapshot = controller.snapshot
         startTimers()
+        observeUITestCommands()
         observeLifecycle()
         refreshActivity()
         requestNotificationPermissionIfNeeded()
@@ -201,6 +202,29 @@ final class AppModel: ObservableObject {
         settings = controller.settings
         refreshActivity()
         scheduleExpiryTimer()
+    }
+
+    private func observeUITestCommands() {
+        #if DEBUG
+        guard options.uiTesting else { return }
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.pauldaviesc.focusblock.uitest"),
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let command = notification.object as? String
+            Task { @MainActor in
+                switch command {
+                case "toggle":
+                    self?.toggle()
+                case "terminate":
+                    self?.terminateSession()
+                default:
+                    break
+                }
+            }
+        }
+        #endif
     }
 
     private func startTimers() {

@@ -84,4 +84,29 @@ final class BrowserAdapterTests: XCTestCase {
         blocker.stopEnforcing()
         blocker.waitUntilIdleForTests()
     }
+
+    func testDeniedBrowserIsSkippedUntilPermissionIsGranted() {
+        let engine = FakeBrowserEngine()
+        engine.running = ["com.apple.Safari"]
+        engine.error = BrowserScriptError.executionFailed(Int(errAEEventNotPermitted))
+        let permissions = FakeAutomationStatusChecker()
+        permissions.denied = ["com.apple.Safari"]
+        let blocker = WebsiteBlocker(engine: engine, permissionChecker: permissions)
+        blocker.startEnforcing(rules: ["example.com"], blockPageURL: URL(string: "http://127.0.0.1:9/blocked"))
+        blocker.waitUntilIdleForTests()
+        XCTAssertEqual(engine.scripts.count, 1)
+
+        engine.scripts.removeAll()
+        blocker.pollOnceForTests()
+        XCTAssertTrue(engine.scripts.isEmpty, "A still-denied browser should stay skipped")
+
+        permissions.denied = []
+        engine.error = nil
+        engine.responses = ["1\thttps://example.com\n", ""]
+        blocker.pollOnceForTests()
+        XCTAssertGreaterThanOrEqual(engine.scripts.count, 1)
+        XCTAssertTrue(engine.scripts.contains { $0.contains("URL of current tab") })
+        blocker.stopEnforcing()
+        blocker.waitUntilIdleForTests()
+    }
 }

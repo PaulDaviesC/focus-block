@@ -1,4 +1,6 @@
+import Darwin
 import FocusCore
+import Network
 import XCTest
 @testable import FocusBlock
 
@@ -19,18 +21,11 @@ final class BlockPageServerTests: XCTestCase {
         }.resume()
         wait(for: [loopback], timeout: 5)
 
-        if let port = url.port {
-            let lan = expectation(description: "non-loopback")
-            lan.isInverted = true
-            let lanURL = URL(string: "http://10.112.0.2:\(port)/blocked")!
-            let task = URLSession.shared.dataTask(with: lanURL) { _, response, _ in
-                if (response as? HTTPURLResponse)?.statusCode == 200 {
-                    lan.fulfill()
-                }
-            }
-            task.resume()
-            wait(for: [lan], timeout: 1.5)
-            task.cancel()
+        if let port = url.port, let lanAddress = Self.nonLoopbackIPv4Address() {
+            XCTAssertFalse(
+                Self.tcpConnects(host: lanAddress, port: UInt16(port)),
+                "Block page server accepted a connection on non-loopback address \(lanAddress)"
+            )
         }
 
         server.stop()
@@ -61,4 +56,69 @@ final class BlockPageServerTests: XCTestCase {
         XCTAssertNil(server.blockPageURL)
         server.stop()
     }
+
+    private static func nonLoopbackIPv4Address() -> String? {
+        var address: String?
+        var interfaces: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&interfaces) == 0, let first = interfaces else { return nil }
+        defer { freeifaddrs(interfaces) }
+
+        var pointer: UnsafeMutablePointer<ifaddrs>? = first
+        while let current = pointer {
+            let flags = Int32(current.pointee.ifa_flags)
+            if let sockaddr = current.pointee.ifa_addr,
+               sockaddr.pointee.sa_family == UInt8(AF_INET),
+               (flags & IFF_UP) != 0,
+               (flags & IFF_LOOPBACK) == 0 {
+                var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                let result = getnameinfo(
+                    sockaddr,
+                    socklen_t(sockaddr.pointee.sa_len),
+                    &hostname,
+                    socklen_t(hostname.count),
+                    nil,
+                    0,
+                    NI_NUMERICHOST
+                )
+                if result == 0 {
+                    let candidate = String(cString: hostname)
+                    if candidate != "127.0.0.1" {
+                        address = candidate
+                        break
+                    }
+                }
+            }
+            pointer = current.pointee.ifa_next
+        }
+        return address
+    }
+
+    private static func tcpConnects(host: String, port: UInt16) -> Bool {
+        let connection = NWConnection(
+            host: NWEndpoint.Host(host),
+            port: NWEndpoint.Port(rawValue: port)!,
+            using: .tcp
+        )
+        let finished = DispatchSemaphore(value: 0)
+        let result = ProbeResult()
+        connection.stateUpdateHandler = { state in
+            switch state {
+            case .ready:
+                result.connected = true
+                finished.signal()
+            case .failed, .cancelled:
+                finished.signal()
+            default:
+                break
+            }
+        }
+        connection.start(queue: DispatchQueue(label: "focusblock.lan-probe"))
+        _ = finished.wait(timeout: .now() + 1.5)
+        connection.cancel()
+        return result.connected
+    }
+}
+
+private final class ProbeResult: @unchecked Sendable {
+    var connected = false
 }

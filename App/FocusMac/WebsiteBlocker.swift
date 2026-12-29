@@ -4,6 +4,7 @@ import Foundation
 
 final class WebsiteBlocker: WebsiteBlocking, @unchecked Sendable {
     private let engine: BrowserScripting
+    private let permissionChecker: AutomationStatusChecking
     private let workQueue = DispatchQueue(label: "com.pauldaviesc.focusblock.websiteblocker")
     private var timer: DispatchSourceTimer?
     private var rules: [String] = []
@@ -11,8 +12,12 @@ final class WebsiteBlocker: WebsiteBlocking, @unchecked Sendable {
     private var enforcing = false
     private var deniedBrowsers: Set<String> = []
 
-    init(engine: BrowserScripting = AppleScriptEngine()) {
+    init(
+        engine: BrowserScripting = AppleScriptEngine(),
+        permissionChecker: AutomationStatusChecking = LiveAutomationStatusChecker()
+    ) {
         self.engine = engine
+        self.permissionChecker = permissionChecker
     }
 
     func startEnforcing(rules: [String], blockPageURL: URL?) {
@@ -49,6 +54,7 @@ final class WebsiteBlocker: WebsiteBlocking, @unchecked Sendable {
         }
     }
 
+    #if DEBUG
     /// Exposed for integration tests that drive a fake scripting layer.
     func pollOnceForTests() {
         workQueue.sync {
@@ -59,6 +65,7 @@ final class WebsiteBlocker: WebsiteBlocking, @unchecked Sendable {
     func waitUntilIdleForTests() {
         workQueue.sync {}
     }
+    #endif
 
     private func startTimer() {
         let timer = DispatchSource.makeTimerSource(queue: workQueue)
@@ -74,7 +81,12 @@ final class WebsiteBlocker: WebsiteBlocking, @unchecked Sendable {
         guard enforcing else { return }
         let redirectTarget = blockPageURL?.absoluteString ?? "about:blank"
         for browser in SupportedBrowser.allCases {
-            if deniedBrowsers.contains(browser.bundleIdentifier) { continue }
+            if deniedBrowsers.contains(browser.bundleIdentifier) {
+                if permissionChecker.isDenied(bundleIdentifier: browser.bundleIdentifier) {
+                    continue
+                }
+                deniedBrowsers.remove(browser.bundleIdentifier)
+            }
             guard engine.isBrowserRunning(bundleIdentifier: browser.bundleIdentifier) else { continue }
 
             let readScript = BrowserScripts.readActiveTabs(browser: browser)
@@ -105,23 +117,5 @@ final class WebsiteBlocker: WebsiteBlocking, @unchecked Sendable {
             guard parts.count == 2, let index = Int(parts[0]), !parts[1].isEmpty else { return nil }
             return (index, parts[1])
         }
-    }
-}
-
-final class FakeBrowserEngine: BrowserScripting, @unchecked Sendable {
-    var running: Set<String> = []
-    var scripts: [String] = []
-    var responses: [String] = []
-    var error: Error?
-
-    func isBrowserRunning(bundleIdentifier: String) -> Bool {
-        running.contains(bundleIdentifier)
-    }
-
-    func evaluate(_ source: String) throws -> String {
-        scripts.append(source)
-        if let error { throw error }
-        if responses.isEmpty { return "" }
-        return responses.removeFirst()
     }
 }
