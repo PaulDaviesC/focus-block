@@ -18,7 +18,10 @@ final class SessionPersistenceTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeController(clock: FakeClock) -> (SessionController, NoOpAppBlocker, NoOpWebsiteBlocker, NoOpBlockPageServer) {
+    private func makeController(
+        clock: FakeClock,
+        announcer: SessionAnnouncing = NoOpAnnouncer()
+    ) -> (SessionController, NoOpAppBlocker, NoOpWebsiteBlocker, NoOpBlockPageServer) {
         let apps = NoOpAppBlocker()
         let sites = NoOpWebsiteBlocker()
         let server = NoOpBlockPageServer()
@@ -28,7 +31,8 @@ final class SessionPersistenceTests: XCTestCase {
             settingsStore: UserDefaultsSettingsStore(defaults: defaults),
             appBlocker: apps,
             websiteBlocker: sites,
-            blockPageServer: server
+            blockPageServer: server,
+            announcer: announcer
         )
         return (controller, apps, sites, server)
     }
@@ -83,5 +87,46 @@ final class SessionPersistenceTests: XCTestCase {
         restored.0.restoreIfNeeded()
         XCTAssertEqual(restored.0.snapshot.phase, .idle)
         _ = settings
+    }
+
+    func testAnnouncementsPersistSettingAndStaySilentOnRestore() {
+        let clock = FakeClock()
+        let announcer = RecordingAnnouncer()
+        let first = makeController(clock: clock, announcer: announcer)
+        first.0.handle(.start)
+        first.0.handle(.pause)
+        XCTAssertEqual(announcer.announcements, [.started, .paused])
+
+        let restoredAnnouncer = RecordingAnnouncer()
+        let restored = makeController(clock: clock, announcer: restoredAnnouncer)
+        restored.0.restoreIfNeeded()
+        XCTAssertEqual(restored.0.snapshot.phase, .paused)
+        XCTAssertEqual(restoredAnnouncer.announcements, [])
+
+        restored.0.handle(.resume)
+        restored.0.handle(.terminate)
+        XCTAssertEqual(restoredAnnouncer.announcements, [.resumed, .stopped])
+    }
+
+    func testLegacySavedSettingsSurviveUpgrade() throws {
+        let json = """
+        {"durationMinutes":40,"blockedApps":[],"blockedWebsites":["news.example"],"notifyWhenSessionEnds":false,"hasCompletedWelcome":true}
+        """.data(using: .utf8)!
+        defaults.set(json, forKey: UserDefaultsSettingsStore.settingsKey)
+
+        let loaded = UserDefaultsSettingsStore(defaults: defaults).load()
+        XCTAssertEqual(loaded.durationMinutes, 40)
+        XCTAssertEqual(loaded.blockedWebsites, ["news.example"])
+        XCTAssertFalse(loaded.notifyWhenSessionEnds)
+        XCTAssertTrue(loaded.hasCompletedWelcome)
+        XCTAssertTrue(loaded.announceSessionChanges)
+
+        var updated = loaded
+        updated.announceSessionChanges = false
+        UserDefaultsSettingsStore(defaults: defaults).save(updated)
+        let reloaded = UserDefaultsSettingsStore(defaults: defaults).load()
+        XCTAssertEqual(reloaded.durationMinutes, 40)
+        XCTAssertEqual(reloaded.blockedWebsites, ["news.example"])
+        XCTAssertFalse(reloaded.announceSessionChanges)
     }
 }

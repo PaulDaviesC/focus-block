@@ -5,7 +5,8 @@ final class SessionControllerTests: XCTestCase {
     private func makeController(
         clock: FakeClock = FakeClock(),
         sessionStore: InMemorySessionStore = InMemorySessionStore(),
-        settingsStore: InMemorySettingsStore = InMemorySettingsStore()
+        settingsStore: InMemorySettingsStore = InMemorySettingsStore(),
+        announcer: SessionAnnouncing = NoOpAnnouncer()
     ) -> (SessionController, FakeClock, NoOpAppBlocker, NoOpWebsiteBlocker, NoOpBlockPageServer, InMemorySessionStore) {
         let apps = NoOpAppBlocker()
         let sites = NoOpWebsiteBlocker()
@@ -16,7 +17,8 @@ final class SessionControllerTests: XCTestCase {
             settingsStore: settingsStore,
             appBlocker: apps,
             websiteBlocker: sites,
-            blockPageServer: server
+            blockPageServer: server,
+            announcer: announcer
         )
         return (controller, clock, apps, sites, server, sessionStore)
     }
@@ -91,5 +93,79 @@ final class SessionControllerTests: XCTestCase {
         controller.updateSettings(settings)
         XCTAssertEqual(apps.blockedBundleIDs, ["com.example.app"])
         XCTAssertEqual(sites.rules, ["example.com"])
+    }
+
+    func testAnnouncesStartPauseResumeTerminateAndExpiry() {
+        let announcer = RecordingAnnouncer()
+        let settings = InMemorySettingsStore(settings: AppSettings(durationMinutes: 1))
+        let (controller, clock, _, _, _, _) = makeController(settingsStore: settings, announcer: announcer)
+
+        controller.handle(.toggle)
+        controller.handle(.toggle)
+        controller.handle(.toggle)
+        controller.handle(.terminate)
+        XCTAssertEqual(announcer.announcements, [.started, .paused, .resumed, .stopped])
+
+        controller.handle(.start)
+        clock.advance(by: 60)
+        controller.tick()
+        XCTAssertEqual(announcer.announcements, [.started, .paused, .resumed, .stopped, .started, .stopped])
+    }
+
+    func testNoAnnouncementForNoOpActionsOrRestore() {
+        let announcer = RecordingAnnouncer()
+        let clock = FakeClock()
+        let sessionStore = InMemorySessionStore()
+        let (controller, _, _, _, _, _) = makeController(
+            clock: clock,
+            sessionStore: sessionStore,
+            announcer: announcer
+        )
+
+        controller.handle(.pause)
+        controller.handle(.resume)
+        controller.handle(.terminate)
+        controller.tick()
+        XCTAssertEqual(announcer.announcements, [])
+
+        controller.handle(.start)
+        XCTAssertEqual(announcer.announcements, [.started])
+
+        let restoredAnnouncer = RecordingAnnouncer()
+        let restored = makeController(
+            clock: clock,
+            sessionStore: sessionStore,
+            announcer: restoredAnnouncer
+        )
+        restored.0.restoreIfNeeded()
+        XCTAssertEqual(restored.0.snapshot.phase, .running)
+        XCTAssertEqual(restoredAnnouncer.announcements, [])
+    }
+
+    func testAnnouncementsCanBeTurnedOff() {
+        let announcer = RecordingAnnouncer()
+        var settings = AppSettings()
+        settings.announceSessionChanges = false
+        let store = InMemorySettingsStore(settings: settings)
+        let (controller, _, _, _, _, _) = makeController(settingsStore: store, announcer: announcer)
+
+        controller.handle(.start)
+        controller.handle(.pause)
+        controller.handle(.resume)
+        controller.handle(.terminate)
+        XCTAssertEqual(announcer.announcements, [])
+        XCTAssertEqual(controller.snapshot.phase, .idle)
+    }
+
+    func testTurningChimesOffStopsCurrentSound() {
+        let announcer = RecordingAnnouncer()
+        let (controller, _, _, _, _, _) = makeController(announcer: announcer)
+        controller.handle(.start)
+        var settings = controller.settings
+        settings.announceSessionChanges = false
+        controller.updateSettings(settings)
+        XCTAssertEqual(announcer.stopCount, 1)
+        controller.handle(.pause)
+        XCTAssertEqual(announcer.announcements, [.started])
     }
 }
