@@ -1,0 +1,181 @@
+name: Release Focus Block
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Optional version name (default: 1.0.<run number>)"
+        required: false
+        type: string
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Require release signing secrets
+        env:
+          MACOS_SIGNING_CERT_P12_BASE64: ${{ secrets.MACOS_SIGNING_CERT_P12_BASE64 }}
+          MACOS_SIGNING_CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in MACOS_SIGNING_CERT_P12_BASE64 MACOS_SIGNING_CERT_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required release signing secret: ${name}. Only signed release builds can be published."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+          xcodebuild -version
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Compute version
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          run = int(os.environ["GITHUB_RUN_NUMBER"])
+
+          def pages(endpoint):
+              out = subprocess.check_output(
+                  ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/{endpoint}?per_page=100"],
+                  text=True,
+              )
+              return [item for page in json.loads(out) for item in page]
+
+          def parse(value):
+              if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", value):
+                  return None
+              return tuple(int(part) for part in value.split("."))
+
+          releases = pages("releases")
+          known = {tag["name"] for tag in pages("tags")}
+          known.update(release["tag_name"] for release in releases)
+          versions = [(1, 0, 0)]
+          for tag in known:
+              parsed = parse(tag[1:] if tag.startswith("v") else tag)
+              if parsed:
+                  versions.append(parsed)
+          latest = max(versions)
+
+          custom = (os.environ.get("INPUT_VERSION_NAME") or "").strip()
+          if custom:
+              version = parse(custom)
+              if version is None:
+                  sys.exit("::error::Version name must be a numeric version such as 1.1.0, without a leading v.")
+              if version <= latest:
+                  sys.exit("::error::Custom version must be newer than " + ".".join(map(str, latest)) + ".")
+          else:
+              version = (1, 0, run)
+              if version <= latest:
+                  version = (latest[0], latest[1], latest[2] + 1)
+
+          name = ".".join(map(str, version))
+          build = str(run)
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"VERSION_NAME={name}\n")
+              f.write(f"BUILD_NUMBER={build}\n")
+          print(f"Building Focus Block {name} (build {build})")
+          PY
+
+      - name: Import signing certificate
+        env:
+          MACOS_SIGNING_CERT_P12_BASE64: ${{ secrets.MACOS_SIGNING_CERT_P12_BASE64 }}
+          MACOS_SIGNING_CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
+          SIGNING_STATE_DIR: ${{ runner.temp }}/focus-block-signing
+        run: ./scripts/import-signing-cert.sh
+
+      - name: Build universal certificate-signed app
+        env:
+          SIGNING_STATE_DIR: ${{ runner.temp }}/focus-block-signing
+        run: ./scripts/build-app.sh --sign certificate --version "$VERSION_NAME" --build "$BUILD_NUMBER"
+
+      - name: Verify signature and designated requirement
+        run: ./scripts/verify-designated-requirement.sh "dist/Focus Block.app" --require-certificate
+
+      - name: Verify Apple Events from the signed build
+        run: ./scripts/verify-apple-events.sh "dist/Focus Block.app"
+
+      - name: Run integration and UI tests
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          xcodebuild \
+            -project FocusBlock.xcodeproj \
+            -scheme "Focus Block" \
+            -configuration Debug \
+            -destination "platform=macOS" \
+            -derivedDataPath "$PWD/DerivedData" \
+            test
+
+      - name: Create DMG
+        run: ./scripts/make-dmg.sh "dist/Focus Block.app" "dist/FocusBlock-v${VERSION_NAME}.dmg"
+
+      - name: Packaging and launch smoke test
+        run: ./scripts/smoke-test.sh "dist/FocusBlock-v${VERSION_NAME}.dmg" --require-certificate
+
+      - name: Create SHA-256 checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          shasum -a 256 "FocusBlock-v${VERSION_NAME}.dmg" > SHA256SUMS.txt
+          shasum -a 256 --check SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release create "v${VERSION_NAME}" \
+            "dist/FocusBlock-v${VERSION_NAME}.dmg" \
+            "dist/SHA256SUMS.txt" \
+            --title "Focus Block v${VERSION_NAME}" \
+            --notes "Signed release for com.pauldaviesc.focusblock, version ${VERSION_NAME}." \
+            --generate-notes \
+            --target "$GITHUB_SHA"
+
+      - name: Delete temporary signing keychain
+        if: always()
+        env:
+          SIGNING_STATE_DIR: ${{ runner.temp }}/focus-block-signing
+        run: ./scripts/cleanup-signing-cert.sh
